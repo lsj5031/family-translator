@@ -4,6 +4,31 @@ English conversation → large Chinese subtitles, processed locally on Apple Sil
 Father uses one phone to listen to people nearby and read their words in Chinese.
 Other speakers need no app or microphone controls.
 
+## Screenshots
+
+These screenshots show synthetic test speech. They do not establish physical-phone
+or household recognition and translation accuracy.
+
+### Default
+
+<img src="docs/screenshots/phone-default.png" alt="Default phone view with Chinese subtitles" width="320" />
+
+### Listening
+
+<img src="docs/screenshots/phone-listening.png" alt="Phone view while listening" width="320" />
+
+### Subtitle history
+
+<img src="docs/screenshots/phone-history.png" alt="Phone view with subtitle history" width="320" />
+
+### Large text
+
+<img src="docs/screenshots/phone-large-text.png" alt="Phone view with larger subtitle text" width="320" />
+
+### Sign in
+
+<img src="docs/screenshots/public-login.png" alt="Family access-code sign-in page" width="320" />
+
 ## Run on mitori
 
 Requires `uv`, Python 3.12, and the existing oMLX environment on this runner. From this directory:
