@@ -4,6 +4,17 @@ English conversation → large Chinese subtitles, processed locally on Apple Sil
 Father uses one phone to listen to people nearby and read their words in Chinese.
 Other speakers need no app or microphone controls.
 
+## Demo
+
+A recording of the real interface: the meter follows the microphone, and each
+Chinese line settles shortly after the English speaker pauses. The speech is
+synthesized and the subtitles are scripted for the recording, so it shows the
+interaction rather than recognition or translation accuracy.
+
+<img src="docs/demo.gif" alt="Animated demo: Chinese subtitles appear one by one as English is spoken, then the English original is switched on and the text is enlarged" width="320" />
+
+[Full-quality MP4 with the source audio](docs/demo.mp4) — 18 seconds.
+
 ## Screenshots
 
 These screenshots show synthetic test speech. They do not establish physical-phone
@@ -11,7 +22,7 @@ or household recognition and translation accuracy.
 
 ### Default
 
-<img src="docs/screenshots/phone-default.png" alt="Default phone view with Chinese subtitles" width="320" />
+<img src="docs/screenshots/phone-default.png" alt="Phone view before listening, showing the empty transcript and the start button" width="320" />
 
 ### Listening
 
