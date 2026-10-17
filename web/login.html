@@ -3,29 +3,59 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f6f5ef" />
+    <meta
+      name="theme-color"
+      content="#f3f1e9"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0e1411"
+      media="(prefers-color-scheme: dark)"
+    />
     <title>听见 · 输入家庭访问码</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
-    <main class="login-page">
-      <header class="header">
-        <div class="brand"><span class="brand-mark" aria-hidden="true">听</span><span>听见<small>家庭实时字幕</small></span></div>
-        <span class="language">英语 → 中文</span>
+  <body data-state="paused">
+    <div class="app login-page">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">听</span
+          ><span class="brand-text">听见<small>家庭实时字幕</small></span>
+        </div>
+        <span class="language">英语 <span aria-hidden="true">→</span> 中文</span>
       </header>
-      <section class="reader login-card" aria-labelledby="login-title">
+
+      <section class="login-card" aria-labelledby="login-title">
         <h1 id="login-title">先输入家庭访问码</h1>
         <p>输入家人给您的访问码，就可以开始听英语、看中文字幕。</p>
         <form action="/login" method="post">
           <label for="access-code">家庭访问码</label>
-          <input id="access-code" name="code" type="password" inputmode="numeric" autocomplete="current-password" required maxlength="128" aria-describedby="login-error" />
-          <p id="login-error" class="utterance-error" role="alert">{{error}}</p>
+          <input
+            id="access-code"
+            name="code"
+            type="password"
+            inputmode="numeric"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+            aria-describedby="login-error"
+          />
+          <p id="login-error" class="utterance-error" role="alert">
+            {{error}}
+          </p>
           <button class="capture" type="submit">进入家庭字幕</button>
         </form>
-        <p class="login-note">这部手机会记住登录状态 7 天。<br />请只把访问码告诉家人。</p>
+        <p class="login-note">
+          这部手机会记住登录状态 7 天。<br />请只把访问码告诉家人。
+        </p>
       </section>
-      <footer>陪你听懂，每一句。<span>家庭服务器 · 本地识别与翻译</span></footer>
-    </main>
+
+      <footer>
+        陪你听懂，每一句。<span>家庭服务器 · 本地识别与翻译</span>
+      </footer>
+    </div>
   </body>
 </html>

@@ -17,6 +17,11 @@ let worklet;
 let wakeLock;
 let retryTimer;
 let retryDelay = 1000;
+let levelTarget = 0;
+let levelShown = 0;
+let levelFrame;
+let pinned = true;
+let lastRendered = "";
 
 try {
   const preferences = JSON.parse(
@@ -67,7 +72,39 @@ function activity(state, detail) {
   const [label, description] = states[state] || states.paused;
   $("activity").textContent = label;
   $("activity").classList.toggle("live", capturing);
+  document.body.dataset.state = state in states ? state : "paused";
   $("listening-detail").textContent = detail || description;
+}
+
+// Peak level of one 100 ms PCM frame, curved to make speech visible early.
+function sampleLevel(frame) {
+  const view = new Int16Array(frame);
+  let peak = 0;
+  for (let i = 0; i < view.length; i++) {
+    const value = view[i] < 0 ? -view[i] : view[i];
+    if (value > peak) peak = value;
+  }
+  const level = Math.max(0, (peak / 32768 - 0.006) / 0.994);
+  return Math.min(1, Math.pow(level, 0.65));
+}
+
+function startLevel() {
+  if (levelFrame) return;
+  const tick = () => {
+    const rate = levelTarget > levelShown ? 0.55 : 0.16;
+    levelShown += (levelTarget - levelShown) * rate;
+    document.documentElement.style.setProperty("--level", levelShown.toFixed(4));
+    levelFrame = requestAnimationFrame(tick);
+  };
+  levelFrame = requestAnimationFrame(tick);
+}
+
+function stopLevel() {
+  if (levelFrame) cancelAnimationFrame(levelFrame);
+  levelFrame = undefined;
+  levelTarget = 0;
+  levelShown = 0;
+  document.documentElement.style.setProperty("--level", "0");
 }
 
 function updateControls() {
@@ -87,11 +124,17 @@ function updateControls() {
     : "只需在这部手机上开启麦克风";
 }
 
+function scrollToLatest() {
+  const scroller = $("stage-scroll");
+  if (scroller && pinned) scroller.scrollTop = scroller.scrollHeight;
+}
+
 function renderUtterances() {
   const latest = utterances.at(-1);
   $("empty-state").hidden = !!latest;
   $("current").hidden = !latest;
   if (latest) {
+    $("current").dataset.state = latest.state;
     $("current-translation").textContent =
       latest.translation ||
       (latest.state === "error" ? "这一句暂时没能翻译" : "");
@@ -103,7 +146,8 @@ function renderUtterances() {
         : "";
     $("current-error").hidden = latest.state !== "error";
   }
-  const history = utterances.slice(0, -1).reverse();
+  // Oldest first, so the newest settled line sits just above the live one.
+  const history = utterances.slice(0, -1);
   $("history-empty").hidden = history.length > 0;
   $("history-list").replaceChildren(
     ...history.map((utterance) => {
@@ -128,6 +172,17 @@ function renderUtterances() {
       return item;
     }),
   );
+  const signature = latest
+    ? `${latest.id}:${latest.translation}:${latest.state}`
+    : "";
+  if (signature !== lastRendered) {
+    lastRendered = signature;
+    const line = $("current-translation");
+    line.classList.remove("settle");
+    void line.offsetWidth;
+    line.classList.add("settle");
+  }
+  scrollToLatest();
 }
 
 function addUtterance(utterance) {
@@ -152,6 +207,7 @@ function stopCapture(detail, notify = true) {
   generation++;
   capturing = false;
   starting = false;
+  stopLevel();
   if (worklet) {
     worklet.port.onmessage = null;
     worklet.disconnect();
@@ -229,6 +285,7 @@ async function startCapture() {
     source.connect(worklet).connect(silent).connect(context.destination);
     worklet.port.onmessage = ({ data }) => {
       if (!capturing || token !== generation) return;
+      levelTarget = sampleLevel(data);
       if (socket?.readyState !== WebSocket.OPEN) {
         stopCapture("连接已中断，麦克风已关闭。重新连接后请点开始。", false);
       } else if (socket.bufferedAmount + data.byteLength > 32000) {
@@ -255,9 +312,11 @@ async function startCapture() {
     });
     capturing = true;
     starting = false;
+    pinned = true;
     sendCapture(true);
     activity("listening");
     updateControls();
+    startLevel();
     void requestWakeLock(token);
   } catch (error) {
     if (token !== generation) return;
@@ -387,6 +446,11 @@ $("retry").addEventListener("click", () => {
   notice();
   connect();
   void checkService();
+});
+// Stop auto-following once the reader scrolls back to re-read an older line.
+$("stage-scroll").addEventListener("scroll", () => {
+  const scroller = $("stage-scroll");
+  pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 72;
 });
 $("show-original").addEventListener("change", (event) => {
   showOriginal = event.target.checked;
