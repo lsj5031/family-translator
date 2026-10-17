@@ -333,6 +333,16 @@ body[data-state="processing"] .stage {
   letter-spacing: 0.22em;
   color: var(--faint);
 }
+[data-state="draft"] > .eyebrow {
+  align-self: flex-start;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+}
 .translation {
   margin: 0;
   font-size: var(--subtitle-size);

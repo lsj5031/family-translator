@@ -5,6 +5,11 @@ const sizeNames = ["中", "大", "特大", "最大"];
 let sizeIndex = 1;
 let showOriginal = false;
 let utterances = [];
+// Keep terminal IDs beyond the visible rail, without growing for a long session.
+const MAX_REMEMBERED_UTTERANCES = 256;
+let remembered = new Map();
+let retiredThrough = -1;
+let lastSequence = -1;
 let socket;
 let sessionReady = false;
 let serviceReady = false;
@@ -65,7 +70,7 @@ function notice(message = "") {
 
 function activity(state, detail) {
   const states = {
-    listening: ["正在聆听", "麦克风已开启，等待一句英语说完。"],
+    listening: ["正在聆听", "麦克风已开启，实时字幕会随说话更新。"],
     processing: ["正在翻译", "正在识别和翻译，请稍候。"],
     paused: ["已暂停", "麦克风已关闭。点开始，继续听英语。"],
   };
@@ -135,9 +140,11 @@ function renderUtterances() {
   $("current").hidden = !latest;
   if (latest) {
     $("current").dataset.state = latest.state;
+    $("current-label").textContent =
+      latest.state === "draft" ? "实时字幕 · 可能修正" : "最新一句";
     $("current-translation").textContent =
       latest.translation ||
-      (latest.state === "error" ? "这一句暂时没能翻译" : "");
+      (latest.state === "error" ? "这一句暂时没能翻译" : "正在听写…");
     $("current-original").textContent = latest.original || "";
     $("current-original").hidden = !showOriginal || !latest.original;
     $("current-error").textContent =
@@ -146,15 +153,24 @@ function renderUtterances() {
         : "";
     $("current-error").hidden = latest.state !== "error";
   }
-  // Oldest first, so the newest settled line sits just above the live one.
+  // Sequence order keeps a late older final above the newest live line.
   const history = utterances.slice(0, -1);
   $("history-empty").hidden = history.length > 0;
   $("history-list").replaceChildren(
     ...history.map((utterance) => {
       const item = document.createElement("li");
+      item.dataset.state = utterance.state;
+      if (utterance.state === "draft") {
+        const label = document.createElement("span");
+        label.className = "eyebrow";
+        label.textContent = "实时字幕 · 可能修正";
+        item.append(label);
+      }
       const translation = document.createElement("p");
       translation.className = "translation";
-      translation.textContent = utterance.translation || "这一句暂时没能翻译";
+      translation.textContent =
+        utterance.translation ||
+        (utterance.state === "draft" ? "正在听写…" : "这一句暂时没能翻译");
       item.append(translation);
       if (showOriginal && utterance.original) {
         const original = document.createElement("p");
@@ -172,29 +188,55 @@ function renderUtterances() {
       return item;
     }),
   );
-  const signature = latest
-    ? `${latest.id}:${latest.translation}:${latest.state}`
-    : "";
-  if (signature !== lastRendered) {
-    lastRendered = signature;
-    const line = $("current-translation");
+  const line = $("current-translation");
+  // Revisions (including draft → final) must never hide a line being read.
+  if (latest?.state === "draft" || latest?.id !== lastRendered)
     line.classList.remove("settle");
+  if (latest && latest.id !== lastRendered && latest.state !== "draft") {
     void line.offsetWidth;
     line.classList.add("settle");
   }
+  lastRendered = latest?.id;
   scrollToLatest();
 }
 
 function addUtterance(utterance) {
   if (
     !utterance ||
-    !["final", "error"].includes(utterance.state) ||
+    !["draft", "final", "error", "discarded"].includes(utterance.state) ||
     utterance.id == null
   )
     return;
+  const previous = remembered.get(utterance.id);
+  if (previous && previous.state !== "draft") return;
+  const versioned =
+    Number.isSafeInteger(utterance.sequence) && utterance.sequence >= 0 &&
+    Number.isSafeInteger(utterance.revision) && utterance.revision >= 0;
+  if (!versioned && (
+    utterance.sequence != null || utterance.revision != null ||
+    !["final", "error"].includes(utterance.state) || previous
+  )) return;
+  const sequence = versioned ? utterance.sequence : lastSequence + 1;
+  if (sequence <= retiredThrough) return;
+  if (previous && (
+    sequence !== previous.sequence || utterance.revision <= previous.revision
+  )) return;
+  const accepted = { ...utterance, sequence };
+  lastSequence = Math.max(lastSequence, sequence);
+  remembered.set(utterance.id, accepted);
+  if (remembered.size > MAX_REMEMBERED_UTTERANCES) {
+    const oldest = [...remembered.values()].sort((a, b) => a.sequence - b.sequence)[0];
+    remembered.delete(oldest.id);
+    retiredThrough = Math.max(retiredThrough, oldest.sequence);
+  }
   const index = utterances.findIndex((item) => item.id === utterance.id);
-  if (index >= 0) utterances[index] = utterance;
-  else utterances.push(utterance);
+  if (utterance.state === "discarded") {
+    if (index >= 0) utterances.splice(index, 1);
+    return;
+  }
+  if (index >= 0) utterances[index] = accepted;
+  else utterances.push(accepted);
+  utterances.sort((a, b) => a.sequence - b.sequence);
   utterances = utterances.slice(-MAX_UTTERANCES);
 }
 
@@ -389,10 +431,14 @@ function connect() {
     }
     if (message.type === "session") {
       utterances = [];
+      remembered = new Map();
+      retiredThrough = -1;
+      lastSequence = -1;
+      lastRendered = undefined;
       for (const utterance of (Array.isArray(message.utterances)
         ? message.utterances
         : []
-      ).slice(-MAX_UTTERANCES))
+      ))
         addUtterance(utterance);
       renderUtterances();
       sessionReady = true;

@@ -11,7 +11,7 @@ FRAME_BYTES = 640  # 20 ms at 16 kHz, 16 bits.
 
 
 class Segmenter:
-    def __init__(self, silence_ms: int = 900, max_ms: int = 15000):
+    def __init__(self, silence_ms: int = 600, max_ms: int = 15000):
         self.vad = webrtcvad.Vad(2)
         self.silence_frames = max(1, silence_ms // 20)
         self.max_frames = max_ms // 20
@@ -20,8 +20,9 @@ class Segmenter:
         self.frames: list[bytes] = []
         self.voiced = 0
         self.silent = 0
+        self.next_draft = 100  # First snapshot at 2 s, then every 1.5 s of audio.
 
-    def feed(self, pcm: bytes) -> list[bytes]:
+    def feed(self, pcm: bytes) -> list[tuple[str, bytes]]:
         self.pending.extend(pcm)
         segments = []
         while len(self.pending) >= FRAME_BYTES:
@@ -42,7 +43,10 @@ class Segmenter:
             if self.silent >= self.silence_frames or len(self.frames) >= self.max_frames:
                 segment = self.flush()
                 if segment:
-                    segments.append(segment)
+                    segments.append(("final", segment))
+            elif len(self.frames) >= self.next_draft and self.voiced >= 6:
+                segments.append(("draft", b"".join(self.frames)))
+                self.next_draft += 75
         return segments
 
     def flush(self) -> bytes | None:
@@ -51,4 +55,6 @@ class Segmenter:
         self.frames = []
         self.voiced = 0
         self.silent = 0
+        self.next_draft = 100
+        self.preroll.clear()
         return segment

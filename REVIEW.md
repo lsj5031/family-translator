@@ -11,7 +11,20 @@ The home-first, single-listening-phone flow has been implemented. App-owned VAD 
 Qwen3-ASR-1.7B-8bit batch recognition, then Hy-MT2-7B-4bit translation, both through a
 dedicated oMLX service on loopback port 11240. Settled Chinese subtitles, recent history,
 font controls, English-original display, foreground handling, and explicit reconnect
-behavior are implemented. No live draft tier or speaker identification is included.
+behavior are implemented. The initial pause-only version was subsequently extended with
+live draft subtitles after household feedback about long blank periods during speech.
+Speaker identification is not included.
+
+Live drafts use the existing models: growing-audio snapshots begin at about 2 seconds
+and refresh every 1.5 seconds; a 600 ms pause or the existing 15-second segment limit
+requests a final. Only the newest pending draft is retained, and final work is prioritized.
+In-flight drafts are suppressed once their final is queued. Sequence/revision metadata
+keeps reconnects, delayed finals, and terminal removal consistent without duplicate lines.
+In one real-model local WebSocket comparison, the same 16.36-second synthetic recording
+produced its first Chinese text at 16.73 seconds before this change and 2.53 seconds after,
+with eight draft updates before finalization. This validates earlier feedback in that
+scenario, not household accuracy or a universal latency promise. Operational logs record
+audio duration, queue wait, and ASR/MT times without recording speech content.
 
 The user subsequently approved OpenTunnel to avoid custom certificate installation.
 The protected app listens on loopback port 8080 behind a public HTTPS/WSS route; a shared

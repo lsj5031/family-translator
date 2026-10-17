@@ -5,8 +5,8 @@ import logging
 import time
 import uuid
 import wave
-from collections import deque
 from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -22,6 +22,12 @@ from server.models import Models
 
 load_dotenv()
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+logger.propagate = False
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -35,11 +41,28 @@ def wav_bytes(pcm: bytes) -> bytes:
     return output.getvalue()
 
 
+@dataclass
+class Utterance:
+    sequence: int
+    id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    revision: int = 0
+    terminal: bool = False  # Also true while a final is queued/in flight.
+
+
+@dataclass
+class Job:
+    utterance: Utterance
+    pcm: bytes
+    kind: str
+    queued_at: float = field(default_factory=time.monotonic)
+
+
 class Client:
     def __init__(self, socket: WebSocket):
         self.socket = socket
         self.lock = asyncio.Lock()
         self.segmenter = Segmenter()
+        self.utterance: Utterance | None = None
 
     async def send(self, event: dict):
         async with self.lock:
@@ -51,8 +74,26 @@ class Session:
         self.models = models
         self.clients: set[Client] = set()
         self.owner: Client | None = None
-        self.history = deque(maxlen=30)
-        self.queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=4)
+        self.history: dict[str, dict] = {}
+        self.sequence = 0
+        self.queue: asyncio.Queue[Job] = asyncio.Queue(maxsize=4)
+        self.draft: Job | None = None
+        self.ready = asyncio.Event()
+
+    def snapshot(self):
+        return sorted(self.history.values(), key=lambda item: item["sequence"])
+
+    async def publish(self, utterance: Utterance, state: str, original="", translation=""):
+        utterance.revision += 1
+        event = {"type": "utterance", "id": utterance.id, "sequence": utterance.sequence,
+                 "revision": utterance.revision, "original": original,
+                 "translation": translation, "state": state}
+        if state == "error":
+            event["detail"] = "这段语音暂时无法翻译，请重试。"
+        self.history[utterance.id] = event
+        if len(self.history) > 30:
+            del self.history[min(self.history, key=lambda key: self.history[key]["sequence"])]
+        await self.broadcast(event)
 
     async def broadcast(self, event: dict):
         async def deliver(client):
@@ -63,44 +104,82 @@ class Session:
                     await client.socket.close(code=1011)
         await asyncio.gather(*(deliver(client) for client in tuple(self.clients)))
 
-    async def submit(self, pcm: bytes | None):
+    async def submit(self, client: Client, pcm: bytes | None, kind="final"):
         if pcm is None:
             return
+        if client.utterance is None:
+            self.sequence += 1
+            client.utterance = Utterance(self.sequence)
+        utterance = client.utterance
+        job = Job(utterance, pcm, kind)
+        if kind == "draft":
+            self.draft = job
+            self.ready.set()
+            return
+        client.utterance = None
+        utterance.terminal = True
+        if self.draft and self.draft.utterance is utterance:
+            self.draft = None
         try:
-            self.queue.put_nowait(pcm)
+            self.queue.put_nowait(job)
+            self.ready.set()
         except asyncio.QueueFull:
+            await self.publish(utterance, "discarded")
             await self.broadcast({"type": "error", "code": "overloaded", "message": "处理跟不上说话速度，已跳过一段语音。请稍停片刻。"})
 
     async def worker(self):
         while True:
-            pcm = await self.queue.get()
+            await self.ready.wait()
+            if not self.queue.empty():
+                job = self.queue.get_nowait()
+            elif self.draft is not None:
+                job, self.draft = self.draft, None
+            else:
+                self.ready.clear()
+                continue
+            utterance = job.utterance
             started = time.monotonic()
+            queue_wait = started - job.queued_at
+            asr_time = mt_time = 0.0
             original = ""
-            utterance_id = uuid.uuid4().hex
             try:
                 await self.broadcast({"type": "status", "state": "processing"})
-                original = (await self.models.transcribe(wav_bytes(pcm))).strip()
-                if not original:
+                if job.kind == "draft" and utterance.terminal:
                     continue
-                context = [(item["original"], item["translation"]) for item in self.history if item["state"] == "final"][-6:]
-                translation = (await self.models.translate(original, context)).strip()
+                stage = time.monotonic()
+                try:
+                    original = (await self.models.transcribe(wav_bytes(job.pcm))).strip()
+                finally:
+                    asr_time = time.monotonic() - stage
+                if job.kind == "draft" and utterance.terminal:
+                    continue
+                if not original:
+                    if job.kind == "final":
+                        await self.publish(utterance, "discarded")
+                    continue
+                context = [(item["original"], item["translation"]) for item in self.snapshot()
+                           if item["state"] == "final"][-6:]
+                stage = time.monotonic()
+                try:
+                    translation = (await self.models.translate(original, context)).strip()
+                finally:
+                    mt_time = time.monotonic() - stage
                 if not translation:
                     raise ValueError("Translation was empty")
-                event = {"type": "utterance", "id": utterance_id, "original": original,
-                         "translation": translation, "state": "final"}
-                self.history.append(event)
-                await self.broadcast(event)
-                logger.info("Subtitle completed in %.2fs", time.monotonic() - started)
+                if job.kind == "final" or not utterance.terminal:
+                    await self.publish(utterance, job.kind, original, translation)
             except asyncio.CancelledError:
                 raise
             except Exception:
-                logger.exception("Subtitle processing failed")
-                event = {"type": "utterance", "id": utterance_id, "original": original,
-                         "translation": "", "state": "error", "detail": "这段语音暂时无法翻译，请重试。"}
-                self.history.append(event)
-                await self.broadcast(event)
+                # Model exceptions can contain private request/response data.
+                logger.warning("Subtitle processing failed kind=%s", job.kind)
+                if job.kind == "final":
+                    await self.publish(utterance, "error", original)
             finally:
-                self.queue.task_done()
+                logger.info("Subtitle kind=%s audio_s=%.2f queue_s=%.3f asr_s=%.3f mt_s=%.3f",
+                            job.kind, len(job.pcm) / 32000, queue_wait, asr_time, mt_time)
+                if job.kind == "final":
+                    self.queue.task_done()
                 await self.broadcast({"type": "status", "state": "listening" if self.owner else "paused"})
 
 
@@ -198,7 +277,7 @@ async def websocket(socket: WebSocket):
     client = Client(socket)
     session.clients.add(client)
     try:
-        await client.send({"type": "session", "capturing": False, "utterances": list(session.history)})
+        await client.send({"type": "session", "capturing": False, "utterances": session.snapshot()})
         while True:
             message = await socket.receive()
             if message["type"] == "websocket.disconnect":
@@ -210,8 +289,8 @@ async def websocket(socket: WebSocket):
                 if len(pcm) > 64000 or len(pcm) % 2:
                     await client.send({"type": "error", "code": "audio_format", "message": "音频格式错误，请重新开始。"})
                     continue
-                for segment in client.segmenter.feed(pcm):
-                    await session.submit(segment)
+                for kind, segment in client.segmenter.feed(pcm):
+                    await session.submit(client, segment, kind)
                 continue
             try:
                 control = json.loads(message.get("text", ""))
@@ -232,7 +311,7 @@ async def websocket(socket: WebSocket):
             else:
                 if session.owner is client:
                     session.owner = None
-                    await session.submit(client.segmenter.flush())
+                    await session.submit(client, client.segmenter.flush())
                 await client.send({"type": "capture", "on": False})
     except (WebSocketDisconnect, RuntimeError, OSError, TimeoutError):
         pass
@@ -240,7 +319,7 @@ async def websocket(socket: WebSocket):
         session.clients.discard(client)
         if session.owner is client:
             session.owner = None
-            await session.submit(client.segmenter.flush())
+            await session.submit(client, client.segmenter.flush())
 
 
 @app.get("/")

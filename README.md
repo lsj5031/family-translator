@@ -28,6 +28,10 @@ or household recognition and translation accuracy.
 
 <img src="docs/screenshots/phone-listening.png" alt="Phone view while listening" width="320" />
 
+### Live draft
+
+<img src="docs/screenshots/phone-draft.png" alt="Real-model Chinese draft arriving while synthetic speech continues, with the possible-correction badge and microphone meter" width="320" />
+
 ### Subtitle history
 
 <img src="docs/screenshots/phone-history.png" alt="Phone view with subtitle history" width="320" />
@@ -94,7 +98,8 @@ are invalidated. The tunnel carries encrypted traffic; inference runs on this Ma
 
 1. Open the HTTPS link and enter the family access code, then press **开始听英语** and allow microphone access.
 2. Place the microphone near the people speaking. Leave the page in the foreground.
-3. Read the Chinese subtitle after a pause. Previous subtitles remain below; enable
+3. Read the Chinese subtitle as speech continues. **实时字幕 · 可能修正** marks a draft
+   that can change as more speech arrives; a pause settles it. Enable
    **显示英文原文** to check recognition, or adjust the text size.
 4. Press **暂停聆听** to stop, including when father replies in Chinese.
 
@@ -119,15 +124,27 @@ downloads missing weights from Hugging Face; complete installations restart offl
 The existing ASR weights are reused through a symlink when available. Loaded model memory
 was approximately 6.54 GiB, with a 10 GiB oMLX guard. The existing Splash service is separate.
 
-The browser resamples actual device audio to 16 kHz mono PCM16LE. The app uses VAD with
-900 ms silence, a small energy floor, and a 15-second maximum segment. It then runs batch
-ASR and quality MT sequentially. Translation uses at most six recent successful turns
-as context. Queueing and socket buffers are bounded; overload is shown explicitly.
+The browser resamples actual device audio to 16 kHz mono PCM16LE. During speech, the app
+first submits a growing-audio snapshot after about 2 seconds, then every 1.5 seconds.
+ASR and quality MT run sequentially using the same models for drafts and finals. A
+600 ms silence threshold or the 15-second maximum segment triggers a final pass.
+Translation uses at most six recent successful final turns as context.
 
-This first version shows **settled subtitles after pauses**, rather than unstable drafts.
-The original hybrid draft tier remains a later measured enhancement: a small MT model
-cannot produce early subtitles until early ASR text exists. The quality model currently
-uses 4-bit weights, rather than the original spec's 8-bit suggestion. Chinese input,
+Only the newest pending draft is retained; finals take priority over pending drafts.
+One model job runs at a time. Already-running work is allowed to finish, but its draft
+is suppressed if a final was requested meanwhile. Stable utterance IDs, sequence numbers,
+and revisions replace a draft in place, keep older finals in order, and prevent stale
+drafts from overwriting final text. Queueing and socket buffers remain bounded.
+
+In one paced, 16.36-second synthetic speech comparison through local WebSockets and
+the real models, the first Chinese subtitle changed from **16.73 seconds to 2.53 seconds**
+after speech began. Eight draft updates arrived before finalization. These are warm
+local measurements, not a physical-phone, tunnel, household-noise, or accuracy guarantee.
+A separate browser run through the actual AudioWorklet displayed its first draft at
+2.73 seconds, with the microphone still capturing and no repeated reveal animation.
+
+The separate small-model hybrid draft tier remains a later measured enhancement. The quality
+model currently uses 4-bit weights, rather than the original spec's 8-bit suggestion. Chinese input,
 code-switching, distant voices, and overlapping speakers still need household evaluation.
 Speaker identity is not inferred from the phone owner.
 
@@ -175,7 +192,7 @@ node --check web/pcm-worklet.js
 
 Tests cover audio framing through WebSocket capture, subtitle history/reconnects, capture
 ownership, service failures/recovery, translation response validation, model readiness,
-and access-code/session enforcement for HTTP and WebSocket connections.
+access-code/session enforcement, draft revisions, final priority, and empty/failing results.
 Synthetic English audio has also been exercised against the actual local models and
 through the browser AudioWorklet pipeline. This does not establish real iPhone or household
 acoustic performance. Model/version details and design findings are in [REVIEW.md](REVIEW.md);
