@@ -209,8 +209,8 @@ input:focus-visible {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: min(56dvh, 460px);
+  flex: none;
+  height: min(56dvh, 460px);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -786,7 +786,7 @@ footer > span {
     gap: 15px;
   }
   .stage {
-    min-height: min(54dvh, 520px);
+    height: min(54dvh, 520px);
   }
   .stage-title {
     padding: 20px 30px 0;
