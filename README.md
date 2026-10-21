@@ -109,11 +109,11 @@ is best effort. Only one device may capture at a time; other pages can read the 
 
 ## Models and pipeline
 
-The dedicated **oMLX service at `127.0.0.1:11240`** hosts both:
+The dedicated **oMLX service at `127.0.0.1:11235`** hosts both:
 
 | Stage | Model |
 | --- | --- |
-| English recognition | `mlx-community/Qwen3-ASR-1.7B-8bit` |
+| English recognition | `mlx-community/Qwen3-ASR-1.7B-8bit` (alias `asr`) |
 | English → Simplified Chinese | `mlx-community/Hy-MT2-7B-4bit` |
 
 Verified installed runtime: oMLX 0.6.4, mlx-lm 0.31.3, mlx-audio 0.4.6. The model launcher

@@ -209,7 +209,12 @@ async def access_gate(request: Request, call_next):
             return JSONResponse({"detail": "Sign in with the family access code."}, status_code=401)
         return RedirectResponse("/login", status_code=303)
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-store"
+    # Captions, HTML and API responses must never be cached. Static assets are
+    # revalidated with their ETag so a phone does not re-download them each visit.
+    cacheable = {"/app.js", "/pcm-worklet.js", "/styles.css", "/icon.svg", "/manifest.webmanifest"}
+    response.headers["Cache-Control"] = (
+        "public, no-cache" if request.url.path in cacheable else "no-store"
+    )
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
     return response

@@ -33,7 +33,8 @@ else:
     try:
         with urllib.request.urlopen(f"http://{host}:{port}/v1/models", timeout=3) as response:
             available = {entry["id"] for entry in json.load(response)["data"]}
-        if set(config["models"]) <= available:
+        expected = {config.get("aliases", {}).get(name, name) for name in config["models"]}
+        if expected <= available:
             print(f"Model service already available at http://{host}:{port}/v1", flush=True)
             raise SystemExit(0)
     except (OSError, ValueError, KeyError):
@@ -64,9 +65,12 @@ settings.memory.memory_guard_tier = "custom"
 settings.memory.memory_guard_custom_ceiling_gb = config["memory_guard_gb"]
 settings.cache.hot_cache_max_size = "0"
 settings.save()
+model_settings = {"Hy-MT2-7B-4bit": {"max_context_window": 8192, "enable_thinking": False}}
+for name, alias in config.get("aliases", {}).items():
+    model_settings.setdefault(name, {})["model_alias"] = alias
 (state / "model_settings.json").write_text(json.dumps({
     "version": 1,
-    "models": {"Hy-MT2-7B-4bit": {"max_context_window": 8192, "enable_thinking": False}}
+    "models": model_settings
 }))
 args = [os.sys.executable, "-m", "omlx.cli", "serve", "--base-path", str(state),
         "--model-dir", str(models), "--host", host, "--port", str(port),

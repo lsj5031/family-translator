@@ -94,7 +94,7 @@ def main():
         fingerprint = ":".join(f"{byte:02X}" for byte in hashlib.sha256(der).digest())
 
     model_process = None
-    default_url = "http://127.0.0.1:11240/v1"
+    default_url = "http://127.0.0.1:11235/v1"
     asr_url = os.getenv("ASR_BASE_URL", default_url).rstrip("/")
     mt_url = os.getenv("MT_BASE_URL", asr_url).rstrip("/")
     if not args.no_models and asr_url == mt_url == default_url:
@@ -106,7 +106,7 @@ def main():
                         response = client.get(default_url + "/models")
                         response.raise_for_status()
                         available = {entry["id"] for entry in response.json()["data"]}
-                        if {os.getenv("ASR_MODEL", "Qwen3-ASR-1.7B-8bit"), os.getenv("MT_MODEL", "Hy-MT2-7B-4bit")} <= available:
+                        if {os.getenv("ASR_MODEL", "asr"), os.getenv("MT_MODEL", "Hy-MT2-7B-4bit")} <= available:
                             break
                     except (httpx.HTTPError, ValueError, KeyError, TypeError):
                         pass

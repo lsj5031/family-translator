@@ -9,7 +9,7 @@ original spec have not been independently verified.
 
 The home-first, single-listening-phone flow has been implemented. App-owned VAD feeds
 Qwen3-ASR-1.7B-8bit batch recognition, then Hy-MT2-7B-4bit translation, both through a
-dedicated oMLX service on loopback port 11240. Settled Chinese subtitles, recent history,
+dedicated oMLX service on loopback port 11235. Settled Chinese subtitles, recent history,
 font controls, English-original display, foreground handling, and explicit reconnect
 behavior are implemented. The initial pause-only version was subsequently extended with
 live draft subtitles after household feedback about long blank periods during speech.

@@ -142,6 +142,11 @@ function renderUtterances() {
     $("current").dataset.state = latest.state;
     $("current-label").textContent =
       latest.state === "draft" ? "实时字幕 · 可能修正" : "最新一句";
+    // Announce settled lines to screen readers, but not every growing draft.
+    $("current-translation").setAttribute(
+      "aria-live",
+      latest.state === "draft" ? "off" : "polite",
+    );
     $("current-translation").textContent =
       latest.translation ||
       (latest.state === "error" ? "这一句暂时没能翻译" : "正在听写…");
@@ -155,7 +160,9 @@ function renderUtterances() {
   }
   // Sequence order keeps a late older final above the newest live line.
   const history = utterances.slice(0, -1);
-  $("history-empty").hidden = history.length > 0;
+  // The history hint only makes sense once a conversation has started; showing
+  // it in the idle state duplicated the empty-state copy and moved on first use.
+  $("history-empty").hidden = history.length > 0 || !latest;
   $("history-list").replaceChildren(
     ...history.map((utterance) => {
       const item = document.createElement("li");

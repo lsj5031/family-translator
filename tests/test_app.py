@@ -366,6 +366,11 @@ def test_access_code_protects_history_api_and_websocket(monkeypatch):
         assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=lax" in cookie
         assert "3141592653" not in cookie
         assert client.get("/api/status").json()["ready"] is True
+        for path in ("/", "/api/status"):
+            assert client.get(path).headers["cache-control"] == "no-store"
+        asset = client.get("/app.js")
+        assert asset.headers["cache-control"] == "public, no-cache"
+        assert client.get("/app.js", headers={"if-none-match": asset.headers["etag"]}).status_code == 304
         with client.websocket_connect("wss://testserver/ws", headers={"origin": "https://testserver"}) as ws:
             assert ws.receive_json()["type"] == "session"
         token = client.cookies.get("family_session")

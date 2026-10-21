@@ -1,9 +1,12 @@
 {
   "host": "127.0.0.1",
-  "port": 11240,
+  "port": 11235,
   "memory_guard_gb": 10,
   "models": {
     "Qwen3-ASR-1.7B-8bit": "mlx-community/Qwen3-ASR-1.7B-8bit",
     "Hy-MT2-7B-4bit": "mlx-community/Hy-MT2-7B-4bit"
+  },
+  "aliases": {
+    "Qwen3-ASR-1.7B-8bit": "asr"
   }
 }

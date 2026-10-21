@@ -8,13 +8,15 @@
   --surface-2: #f4f2ea;
   --ink: #1e2b26;
   --muted: #5d6c63;
-  --faint: #8a968e;
+  /* Secondary labels are read, not decoration: keep them above 4.5:1 on paper. */
+  --faint: #62706a;
   --line: #e3e0d4;
   --line-strong: #cfcabb;
   --brand: #1f5a45;
   --brand-soft: #e2ece5;
   --on-brand: #ffffff;
   --live: #2c8a5e;
+  --live-ink: #23724e;
   --focus: #b47420;
   --warn-bg: #fbeede;
   --warn-line: #e3bf9f;
@@ -44,13 +46,14 @@
     --surface-2: #1b2420;
     --ink: #edf3ee;
     --muted: #a0aea5;
-    --faint: #78857d;
+    --faint: #828f87;
     --line: #26332c;
     --line-strong: #36473d;
     --brand: #4bbd8b;
     --brand-soft: #1b2f26;
     --on-brand: #071310;
     --live: #5ad39a;
+    --live-ink: #5ad39a;
     --focus: #e0a458;
     --warn-bg: #2b1c13;
     --warn-line: #5a3a25;
@@ -119,6 +122,13 @@ input:focus-visible {
   flex-direction: column;
   gap: 13px;
 }
+/* One main landmark for the reading and control area; the gap reproduces the
+   spacing the shell used to apply directly to these children. */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
 
 .topbar {
   display: flex;
@@ -130,6 +140,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   color: inherit;
   text-decoration: none;
 }
@@ -196,7 +207,8 @@ input:focus-visible {
 .text-button {
   margin-left: auto;
   padding: 6px 4px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--brand);
   font-size: 12.5px;
   text-decoration: underline;
@@ -400,7 +412,7 @@ body[data-state="processing"] .stage {
    toward the paper rather than faded with opacity, which would cost contrast. */
 #history-list li {
   --turn-size: max(19px, calc(var(--subtitle-size) * 0.52));
-  --turn-ink: 54%;
+  --turn-ink: 66%;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -415,7 +427,7 @@ body[data-state="processing"] .stage {
 }
 #history-list li:nth-last-child(3) {
   --turn-size: max(23px, calc(var(--subtitle-size) * 0.64));
-  --turn-ink: 64%;
+  --turn-ink: 70%;
 }
 #history-list .translation {
   font-size: var(--turn-size);
@@ -463,7 +475,7 @@ body[data-state="processing"] .stage {
 .badge.live {
   border-color: transparent;
   background: color-mix(in srgb, var(--live) 15%, var(--surface));
-  color: var(--live);
+  color: var(--live-ink);
 }
 .badge.live::before {
   content: "";
@@ -598,7 +610,7 @@ body[data-state="processing"] .stage {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 40px;
+  min-height: 44px;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -654,8 +666,8 @@ input:focus-visible + .switch {
   color: var(--faint);
 }
 .text-size button {
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-2);
@@ -787,6 +799,15 @@ footer > span {
   font-size: 13px;
   line-height: 1.8;
   color: var(--faint);
+}
+
+/* A notice is exactly when the start control has to stay reachable. On phone
+   widths, trade some reading area so the whole dock remains on the first
+   screen instead of pushing the start button past the fold. */
+@media (max-width: 480px) {
+  body:has(.notice:not([hidden])) .stage {
+    height: min(44dvh, 360px);
+  }
 }
 
 /* ── responsive ────────────────────────────────────────────────────── */

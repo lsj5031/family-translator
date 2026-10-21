@@ -37,132 +37,139 @@
         >
       </header>
 
-      <div class="statusbar" aria-label="服务连接">
-        <span class="dot" id="connection-dot"></span
-        ><span id="connection-text" role="status">正在连接家庭服务器…</span>
-        <button id="retry" class="text-button" hidden>重试</button>
-      </div>
+      <main class="main">
+        <div class="statusbar" aria-label="服务连接">
+          <span class="dot" id="connection-dot"></span
+          ><span id="connection-text" role="status">正在连接家庭服务器…</span>
+          <button id="retry" class="text-button" hidden>重试</button>
+        </div>
 
-      <section class="stage" id="subtitle-area" aria-labelledby="reader-title">
-        <h1 id="reader-title" class="stage-title">
-          身边的对话，慢慢看清楚。
-        </h1>
-        <div class="stage-scroll" id="stage-scroll">
-          <div class="empty-state" id="empty-state">
-            <div class="sound-mark" aria-hidden="true">
-              <i></i><i></i><i></i><i></i><i></i>
+        <section class="stage" id="subtitle-area" aria-labelledby="reader-title">
+          <h1 id="reader-title" class="stage-title">
+            身边的对话，慢慢看清楚。
+          </h1>
+          <div class="stage-scroll" id="stage-scroll">
+            <div class="empty-state" id="empty-state">
+              <div class="sound-mark" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <p class="empty-title">让手机听，<br />用中文看。</p>
+              <p class="empty-detail">
+                把手机放在说话的人附近。<br />开始后，英语对话会显示为中文字幕。
+              </p>
             </div>
-            <p class="empty-title">让手机听，<br />用中文看。</p>
-            <p class="empty-detail">
-              把手机放在说话的人附近。<br />开始后，英语对话会显示为中文字幕。
+
+            <p id="history-empty" class="rail-note">
+              对话开始后，之前的字幕会留在这里。
+            </p>
+            <ol id="history-list" aria-label="最近字幕"></ol>
+
+            <article id="current" hidden aria-label="最新字幕">
+              <span class="eyebrow" id="current-label">最新一句</span>
+              <p
+                id="current-translation"
+                class="translation"
+                aria-live="polite"
+                aria-atomic="true"
+              ></p>
+              <p id="current-original" class="original" lang="en" hidden></p>
+              <p id="current-error" class="utterance-error" hidden></p>
+            </article>
+          </div>
+          <div class="level" aria-hidden="true"><i id="level-fill"></i></div>
+        </section>
+
+        <div class="statusline">
+          <span class="badge" id="activity">尚未开始</span>
+          <p id="listening-detail" role="status">准备好后，点下方按钮开始。</p>
+        </div>
+
+        <div class="notice" id="insecure-guidance" role="status" hidden>
+          当前 HTTP
+          页面可以查看字幕，但手机浏览器不允许在此地址收音。手机收音需要受信任的
+          HTTPS；本机开发可使用 localhost。
+        </div>
+        <div class="notice" id="notice" role="alert" hidden></div>
+
+        <section class="dock" aria-label="听写控制">
+          <button id="capture" class="capture" disabled aria-pressed="false">
+            <span class="capture-icon" aria-hidden="true">
+              <svg
+                class="icon-mic"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="9" y="2" width="6" height="13" rx="3" />
+                <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+              </svg>
+              <svg
+                class="icon-pause"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="none"
+              >
+                <rect x="6.6" y="5" width="3.8" height="14" rx="1.7" />
+                <rect x="13.6" y="5" width="3.8" height="14" rx="1.7" />
+              </svg>
+            </span>
+            <span id="capture-label">开始听英语</span>
+          </button>
+          <p class="control-note" id="control-note">只需在这部手机上开启麦克风</p>
+
+          <div class="prefs">
+            <label class="toggle"
+              ><input type="checkbox" id="show-original" /><span
+                class="switch"
+                aria-hidden="true"
+              ></span
+              ><span>显示英文原文</span></label
+            >
+            <div class="text-size">
+              <span id="size-label">字号</span
+              ><button
+                id="smaller"
+                aria-label="缩小字幕字号"
+                aria-describedby="size-label"
+              >
+                A−</button
+              ><output id="size-value" aria-live="polite">大</output
+              ><button
+                id="larger"
+                aria-label="放大字幕字号"
+                aria-describedby="size-label"
+              >
+                A＋
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <details class="help">
+          <summary>第一次使用？麦克风与连接说明</summary>
+          <div>
+            <p>
+              点「开始听英语」后，请在浏览器提示中选择「允许」使用麦克风。请保持此页面在前台；切换应用或锁屏会暂停收音，回来后请再次点开始。
+            </p>
+            <p>
+              如果误点了拒绝，请打开浏览器的「网站设置」或地址栏旁的权限菜单，将麦克风设为「允许」，然后重试。
+            </p>
+            <p>
+              请通过家人分享的 HTTPS 地址打开本页。普通的局域网 HTTP
+              地址无法使用麦克风。使用隧道链接时，手机和家庭服务器都需要联网。
+            </p>
+            <p>
+              收音内容是周围的英语，不区分说话人。您用中文回复时可以先暂停。实时字幕会随说话更新，标有「可能修正」的内容会继续调整，停顿后定稿。多人同时说话或距离太远可能影响准确度。
+            </p>
+            <p>
+              音频会发送到家庭服务器处理。屏幕常亮取决于浏览器支持，请留意手机的自动锁屏。
             </p>
           </div>
-
-          <p id="history-empty" class="rail-note">
-            对话开始后，之前的字幕会留在这里。
-          </p>
-          <ol id="history-list" aria-label="最近字幕"></ol>
-
-          <article id="current" hidden aria-label="最新字幕">
-            <span class="eyebrow" id="current-label">最新一句</span>
-            <p id="current-translation" class="translation"></p>
-            <p id="current-original" class="original" lang="en" hidden></p>
-            <p id="current-error" class="utterance-error" hidden></p>
-          </article>
-        </div>
-        <div class="level" aria-hidden="true"><i id="level-fill"></i></div>
-      </section>
-
-      <div class="statusline">
-        <span class="badge" id="activity">尚未开始</span>
-        <p id="listening-detail" role="status">准备好后，点下方按钮开始。</p>
-      </div>
-
-      <div class="notice" id="insecure-guidance" role="status" hidden>
-        当前 HTTP
-        页面可以查看字幕，但手机浏览器不允许在此地址收音。手机收音需要受信任的
-        HTTPS；本机开发可使用 localhost。
-      </div>
-      <div class="notice" id="notice" role="alert" hidden></div>
-
-      <section class="dock" aria-label="听写控制">
-        <button id="capture" class="capture" disabled aria-pressed="false">
-          <span class="capture-icon" aria-hidden="true">
-            <svg
-              class="icon-mic"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <rect x="9" y="2" width="6" height="13" rx="3" />
-              <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
-            </svg>
-            <svg
-              class="icon-pause"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="none"
-            >
-              <rect x="6.6" y="5" width="3.8" height="14" rx="1.7" />
-              <rect x="13.6" y="5" width="3.8" height="14" rx="1.7" />
-            </svg>
-          </span>
-          <span id="capture-label">开始听英语</span>
-        </button>
-        <p class="control-note" id="control-note">只需在这部手机上开启麦克风</p>
-
-        <div class="prefs">
-          <label class="toggle"
-            ><input type="checkbox" id="show-original" /><span
-              class="switch"
-              aria-hidden="true"
-            ></span
-            ><span>显示英文原文</span></label
-          >
-          <div class="text-size">
-            <span id="size-label">字号</span
-            ><button
-              id="smaller"
-              aria-label="缩小字幕字号"
-              aria-describedby="size-label"
-            >
-              A−</button
-            ><output id="size-value" aria-live="polite">大</output
-            ><button
-              id="larger"
-              aria-label="放大字幕字号"
-              aria-describedby="size-label"
-            >
-              A＋
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <details class="help">
-        <summary>第一次使用？麦克风与连接说明</summary>
-        <div>
-          <p>
-            点「开始听英语」后，请在浏览器提示中选择「允许」使用麦克风。请保持此页面在前台；切换应用或锁屏会暂停收音，回来后请再次点开始。
-          </p>
-          <p>
-            如果误点了拒绝，请打开浏览器的「网站设置」或地址栏旁的权限菜单，将麦克风设为「允许」，然后重试。
-          </p>
-          <p>
-            请通过家人分享的 HTTPS 地址打开本页。普通的局域网 HTTP
-            地址无法使用麦克风。使用隧道链接时，手机和家庭服务器都需要联网。
-          </p>
-          <p>
-            收音内容是周围的英语，不区分说话人。您用中文回复时可以先暂停。实时字幕会随说话更新，标有「可能修正」的内容会继续调整，停顿后定稿。多人同时说话或距离太远可能影响准确度。
-          </p>
-          <p>
-            音频会发送到家庭服务器处理。屏幕常亮取决于浏览器支持，请留意手机的自动锁屏。
-          </p>
-        </div>
-      </details>
+        </details>
+      </main>
 
       <footer>
         陪你听懂，每一句。<span>家庭服务器 · 本地处理</span>

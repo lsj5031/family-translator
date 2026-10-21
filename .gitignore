@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 .env
 certs/
+
+# UI evaluation artifacts and local Playwright install
+.amp/out/
+scripts/ui-eval/node_modules/

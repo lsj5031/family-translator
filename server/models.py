@@ -12,8 +12,8 @@ class ModelError(RuntimeError):
 
 class Models:
     def __init__(self, client: httpx.AsyncClient | None = None):
-        self.asr_url = os.getenv("ASR_BASE_URL", "http://127.0.0.1:11240/v1").rstrip("/")
-        self.asr_model = os.getenv("ASR_MODEL", "Qwen3-ASR-1.7B-8bit")
+        self.asr_url = os.getenv("ASR_BASE_URL", "http://127.0.0.1:11235/v1").rstrip("/")
+        self.asr_model = os.getenv("ASR_MODEL", "asr")
         self.mt_url = os.getenv("MT_BASE_URL", self.asr_url).rstrip("/")
         self.mt_model = os.getenv("MT_MODEL", "Hy-MT2-7B-4bit")
         self.timeout = float(os.getenv("MODEL_TIMEOUT_SECONDS", "60"))
