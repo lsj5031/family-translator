@@ -2,7 +2,7 @@
 # Dedicated local oMLX. Run in the foreground; inference never uses a hosted API.
 set -euo pipefail
 ROOT="$(dirname "$(dirname "$(realpath "$0")")")"
-OMLX_PYTHON="${OMLX_PYTHON:-/Users/leo/Playground/omlx-tuning-2026-09-08/mtplx-trial/ornith-migration/.venv-omlx/bin/python}"
+OMLX_PYTHON="${OMLX_PYTHON:-$HOME/.local/share/omlx/.venv-omlx/bin/python}"
 export FAMILY_MODEL_HOME="${FAMILY_MODEL_HOME:-$HOME/.local/share/family-translator}"
 export FAMILY_MODEL_CONFIG="$ROOT/scripts/model-serving.json"
 if [[ ! -x "$OMLX_PYTHON" ]]; then
@@ -44,9 +44,10 @@ else:
 models.mkdir(parents=True, exist_ok=True)
 for name, repo in config["models"].items():
     target = models / name
-    # Reuse the accepted existing ASR weights on mitori without duplicating them.
-    existing_asr = Path("/Users/leo/Playground/omlx-tuning-2026-09-08/mtplx-trial/ornith-migration/omlx-models/mlx-community/Qwen3-ASR-1.7B-8bit")
-    if name == "Qwen3-ASR-1.7B-8bit" and not target.exists() and existing_asr.is_dir():
+    # Optional: reuse ASR weights already on disk instead of downloading them again.
+    reuse_asr = os.environ.get("FAMILY_REUSE_ASR_DIR")
+    existing_asr = Path(reuse_asr) if reuse_asr else None
+    if name == "Qwen3-ASR-1.7B-8bit" and not target.exists() and existing_asr and existing_asr.is_dir():
         target.symlink_to(existing_asr, target_is_directory=True)
     index = target / "model.safetensors.index.json"
     weights = (set(json.loads(index.read_text())["weight_map"].values())

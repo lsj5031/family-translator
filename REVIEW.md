@@ -58,7 +58,7 @@ Use it as the intended model-serving layer rather than implementing the spec's i
 `mlx_lm.generate()` MT hosting. Preserve the existing working ASR integration until oMLX's
 ASR support is confirmed; do not assume a chat endpoint accepts audio.
 
-Initial local inspection found `/Users/leo/.omlx/bin/omlx-cluster-python`, but no running
+Initial local inspection found `~/.omlx/bin/omlx-cluster-python`, but no running
 oMLX process or listener was identified. The service at port 11236 identifies itself as
 Splash and advertises Qwen3.8, not the specified translation models. This does not establish
 oMLX's endpoint or model inventory. Confirm those before implementation, without starting
